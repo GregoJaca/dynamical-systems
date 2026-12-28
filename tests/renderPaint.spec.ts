@@ -35,9 +35,9 @@ describe('streamline painting', () => {
     // At most eighteen batched strokes per curve, not one per tiny segment.
     expect(strokes.length).toBeLessThanOrEqual(paths.length * 18);
     expect(strokes.length).toBeGreaterThan(0);
-    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeGreaterThanOrEqual(0.8 * 0.66 - 1e-9);
-    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeLessThan(0.8 * 0.82);
-    expect(Math.min(...strokes.map((stroke) => stroke.width))).toBeLessThan(0.9);
+    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeGreaterThanOrEqual(0.8 * 0.84 - 1e-9);
+    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeLessThan(0.8 * 0.93);
+    expect(Math.min(...strokes.map((stroke) => stroke.width))).toBeLessThan(0.97);
   });
 
   it('fades a trajectory smoothly into a nearby equilibrium', () => {
@@ -50,6 +50,6 @@ describe('streamline painting', () => {
       '#000',
       [[0, 0]],
     );
-    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeLessThan(0.05);
+    expect(Math.min(...strokes.map((stroke) => stroke.alpha))).toBeLessThan(0.45);
   });
 });

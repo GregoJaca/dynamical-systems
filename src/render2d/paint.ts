@@ -406,8 +406,8 @@ export function strokeDenseWorldPaths(
   for (let band = 0; band < 18; band += 1) {
     const densityBand = Math.floor(band / 6);
     const fadeBand = band % 6;
-    const opacity = [1, 0.82, 0.66][densityBand]! * [0.02, 0.08, 0.18, 0.34, 0.58, 1][fadeBand]!;
-    const width = [1, 0.92, 0.82][densityBand]!;
+    const opacity = [1, 0.93, 0.84][densityBand]! * [0.5, 0.62, 0.74, 0.84, 0.93, 1][fadeBand]!;
+    const width = [1, 0.97, 0.91][densityBand]!;
     for (let index = 0; index < paths.length; index += 1) {
       const path = paths[index];
       const screen = screenPaths[index];
@@ -423,7 +423,7 @@ export function strokeDenseWorldPaths(
         for (const [cx, cy] of screenCenters) {
           distance = Math.min(distance, Math.hypot((x0 + x1) / 2 - cx, (y0 + y1) / 2 - cy));
         }
-        const fade = Math.min(1, distance / 120);
+        const fade = Math.min(1, distance / 100);
         const segmentFade = Math.min(5, Math.floor(fade * fade * 6));
         if (segmentFade !== fadeBand) continue;
         ctx.moveTo(x0, y0);

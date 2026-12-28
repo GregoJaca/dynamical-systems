@@ -64,8 +64,8 @@ export function generateStreamlines(
     if (!inside(seed.x, seed.y, viewport)) continue;
     const origin = equilibria.find((item) => seed.reason.endsWith(coordText(item.coords)));
     const attracting = origin != null && (origin.radialCubic != null ? origin.radialCubic < -1e-4 : origin.eigenvalues.some((lambda) => lambda.re < -1e-6));
-    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, attracting ? 14 : 30);
-    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, attracting ? 14 : 30);
+    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, attracting ? 20 : 30);
+    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, attracting ? 20 : 30);
     const points = [...backward.points.slice().reverse(), [seed.x, seed.y], ...forward.points];
     if (points.length < 4) continue;
     const segment = fromPoints(
