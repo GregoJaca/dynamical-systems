@@ -44,6 +44,7 @@ interface FieldCache {
   linearArrowKey: string;
   linearArrows: ArrowSample[] | null;
   nullKey: string;
+  nullAt: number;
   nullclines: NumericAnalysis['nullclines'] | null;
 }
 
@@ -176,6 +177,7 @@ export function PhaseCanvas2D(props: PhaseCanvas2DProps) {
     linearArrowKey: '',
     linearArrows: null,
     nullKey: '',
+    nullAt: 0,
     nullclines: null,
   });
   const [size, setSize] = useState<Size>({ w: 0, h: 0 });
@@ -554,6 +556,13 @@ export function PhaseCanvas2D(props: PhaseCanvas2DProps) {
   });
 
   useEffect(() => {
+    // Keep gestures responsive: exact nullclines catch up shortly after the
+    // viewport settles, rather than being rebuilt for every wheel event.
+    const timer = window.setTimeout(paintKick.current, 140);
+    return () => window.clearTimeout(timer);
+  }, [props.analysis.viewport, props.layers.nullclines]);
+
+  useEffect(() => {
     if (!props.flowMap.active || !props.flowMap.playing) return;
     let raf = 0;
     let last = performance.now();
@@ -918,9 +927,15 @@ function refreshCaches(
     cache.linearArrows = null;
     cache.linearArrowKey = '';
   }
-  const nullKey = `${viewportKey(props.analysis.viewport)}:${props.analysis.revision}:${props.analysis.nullclines.map((curve) => curve.expression ?? '').join('|')}`;
-  if (cache.nullKey !== nullKey || cache.nullclines == null) {
+  const nullKey = props.layers.nullclines
+    ? `${viewportKey(props.analysis.viewport)}:${props.analysis.revision}:${props.analysis.nullclines.map((curve) => curve.expression ?? '').join('|')}`
+    : '';
+  if (cache.nullKey !== nullKey) {
     cache.nullKey = nullKey;
+    cache.nullAt = now;
+    if (!nullKey) cache.nullclines = null;
+  }
+  if (nullKey && (!cache.nullclines || now - cache.nullAt >= 120)) {
     cache.nullclines = projectNullclines(props.analysis.nullclines, props.analysis.viewport, props.compiled?.parameterValues ?? {});
   }
 }

@@ -166,7 +166,7 @@ function shoot(
   direction: 1 | -1,
   careful: boolean,
 ): { points: number[][]; limitId: string } {
-  return flowOrbit(compiled, y0, viewport, equilibria, direction, careful ? 90 : 26);
+  return flowOrbit(compiled, y0, viewport, equilibria, direction, careful ? 30 : 18);
 }
 
 function fromPoints(

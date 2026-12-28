@@ -143,54 +143,29 @@ export function strokeWorldPath(
   width: number,
   alpha: number,
   dashed = false,
-  sinks?: number[][],
 ): void {
   ctx.save();
   clipView(ctx, view);
+  ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.setLineDash(dashed ? [6, 5] : []);
-  const fadeRadius = sinks && sinks.length > 0 ? Math.max(view.xMax - view.xMin, view.yMax - view.yMin) * 0.16 : 0;
-  if (!(fadeRadius > 0) || !sinks) {
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    let started = false;
-    for (const point of points) {
-      if (!finitePair(point)) {
-        started = false;
-        continue;
-      }
-      const [sx, sy] = worldToScreen(view, point[0], point[1]);
-      if (!started) {
-        ctx.moveTo(sx, sy);
-        started = true;
-      } else ctx.lineTo(sx, sy);
+  ctx.beginPath();
+  let started = false;
+  for (const point of points) {
+    if (!finitePair(point)) {
+      started = false;
+      continue;
     }
-    ctx.stroke();
-    ctx.restore();
-    return;
+    const [sx, sy] = worldToScreen(view, point[0], point[1]);
+    if (!started) {
+      ctx.moveTo(sx, sy);
+      started = true;
+    } else ctx.lineTo(sx, sy);
   }
-  for (let index = 1; index < points.length; index += 1) {
-    const a = points[index - 1];
-    const b = points[index];
-    if (!finitePair(a) || !finitePair(b)) continue;
-    const mx = ((a[0] ?? 0) + (b[0] ?? 0)) / 2;
-    const my = ((a[1] ?? 0) + (b[1] ?? 0)) / 2;
-    let factor = 1;
-    for (const sink of sinks) {
-      const gap = Math.hypot(mx - (sink[0] ?? 0), my - (sink[1] ?? 0));
-      if (gap < fadeRadius) factor = Math.min(factor, 0.28 + 0.72 * (gap / fadeRadius));
-    }
-    const [x0, y0] = worldToScreen(view, a[0], a[1]);
-    const [x1, y1] = worldToScreen(view, b[0], b[1]);
-    ctx.globalAlpha = alpha * factor;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
-  }
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -372,6 +347,86 @@ export function curveWidth(id: string, focusId: string | null, selectedId: strin
   return base;
 }
 
+export interface StyledWorldPath {
+  points: number[][];
+  width: number;
+  alpha: number;
+}
+
+/**
+ * Batch streamlines by local screen-space density. A few quiet alpha/width
+ * steps keep crowded regions legible on a zoomed-in cycle without inventing
+ * geometry or issuing one canvas stroke per trajectory segment.
+ */
+export function strokeDenseWorldPaths(
+  ctx: CanvasRenderingContext2D,
+  view: ViewRect,
+  paths: StyledWorldPath[],
+  color: string,
+): void {
+  if (paths.length === 0) return;
+  const cell = 10;
+  const counts = new Map<string, number>();
+  const key = (x: number, y: number) => `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
+  const bump = (x: number, y: number, amount: number) => {
+    const k = key(x, y);
+    counts.set(k, (counts.get(k) ?? 0) + amount);
+  };
+  const screenPaths = paths.map((path) => {
+    const screen: Array<[number, number, number, number]> = [];
+    for (let index = 1; index < path.points.length; index += 1) {
+      const a = path.points[index - 1];
+      const b = path.points[index];
+      if (!a || !b || !finitePair(a) || !finitePair(b)) continue;
+      const [x0, y0] = worldToScreen(view, a[0], a[1]);
+      const [x1, y1] = worldToScreen(view, b[0], b[1]);
+      screen.push([x0, y0, x1, y1]);
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      bump(mx, my, 1);
+    }
+    return screen;
+  });
+  // Smooth the count over neighboring cells so isolated segments do not flicker.
+  for (const [k, count] of [...counts]) {
+    const [cx, cy] = k.split(':').map(Number);
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (dx === 0 && dy === 0) continue;
+        bump((cx + dx + 0.5) * cell, (cy + dy + 0.5) * cell, count / 8);
+      }
+    }
+  }
+  ctx.save();
+  clipView(ctx, view);
+  ctx.strokeStyle = color;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  for (let band = 0; band < 3; band += 1) {
+    const opacity = [1, 0.82, 0.66][band];
+    const width = [1, 0.92, 0.82][band];
+    for (let index = 0; index < paths.length; index += 1) {
+      const path = paths[index];
+      const screen = screenPaths[index];
+      ctx.globalAlpha = path!.alpha * opacity!;
+      ctx.lineWidth = path!.width * width!;
+      ctx.beginPath();
+      let hasSegments = false;
+      for (const [x0, y0, x1, y1] of screen!) {
+        const count = counts.get(key((x0 + x1) / 2, (y0 + y1) / 2)) ?? 0;
+        const densityBand = count >= 8 ? 2 : count >= 3 ? 1 : 0;
+        if (densityBand !== band) continue;
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        hasSegments = true;
+      }
+      if (hasSegments) ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export interface PhaseFrame {
   ctx: CanvasRenderingContext2D;
   cssWidth: number;
@@ -459,21 +514,23 @@ export function paintPhaseFrame(frame: PhaseFrame): void {
       }
     }
     if (frame.layers.vectorField && frame.arrows) drawVectorArrows(ctx, view, frame.arrows, palette.muted);
-    const sinks = analysis.equilibria.map((eq) => eq.coords);
     if (frame.layers.streamlines) {
-      for (const segment of analysis.streamlines) {
-        if (segment.category === 'separatrix') continue;
+      const visible = analysis.streamlines.filter((segment) => segment.category !== 'separatrix');
+      strokeDenseWorldPaths(
+        ctx,
+        view,
+        visible.map((segment) => {
+          const characteristic = segment.category === 'characteristic_orbit';
+          return {
+            points: segment.points,
+            width: curveWidth(segment.id, frame.focusId, frame.selectedId, characteristic ? 1.15 : 0.9),
+            alpha: curveAlpha(segment.id, frame.focusId, characteristic ? 0.82 : 0.55),
+          };
+        }),
+        palette.streamline,
+      );
+      for (const segment of visible) {
         const characteristic = segment.category === 'characteristic_orbit';
-        strokeWorldPath(
-          ctx,
-          view,
-          segment.points,
-          palette.streamline,
-          curveWidth(segment.id, frame.focusId, frame.selectedId, characteristic ? 1.15 : 0.9),
-          curveAlpha(segment.id, frame.focusId, characteristic ? 0.82 : 0.55),
-          false,
-          sinks,
-        );
         strokeArrow(ctx, view, segment.points, palette.streamline, curveAlpha(segment.id, frame.focusId, characteristic ? 0.85 : 0.6));
       }
     }

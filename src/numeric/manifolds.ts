@@ -407,7 +407,7 @@ function traceBranch(
     blowUpRadius: 1e4,
   });
   let points = dedupePoints([...local, ...result.y.slice(1)]);
-  const extended = completeArrival(points, 'end', compiled, equilibria, span / 160, timeSign);
+  const extended = completeArrival(points, 'end', compiled, equilibria, timeSign);
   return dedupePoints(extended.points);
 }
 

@@ -3,6 +3,7 @@ import { exampleById } from '../src/examples/perkoExamples';
 import { algebraicZeroSet } from '../src/numeric/algebraicCurve';
 import { fieldAngle, light, withManifolds } from './light';
 import { generateStreamlines } from '../src/numeric/streamlines';
+import { completeArrival } from '../src/numeric/localOrbit';
 
 const window = { xMin: -4, xMax: 4, yMin: -4, yMax: 4 };
 
@@ -101,14 +102,40 @@ describe('separatrices and foci', () => {
     }
   });
 
-  it('carries a stable focus into the equilibrium', () => {
+  it('approaches a stable focus using only the integrated orbit', () => {
     const study = light('weak-focus');
-    const streamlines = generateStreamlines(study.compiled, study.viewport, study.equilibria, []);
+    const streamlines = generateStreamlines(study.compiled, study.viewport, study.equilibria, [])
+      .filter((segment) => segment.category === 'characteristic_orbit');
     const origin = study.equilibria[0]?.coords ?? [];
     const gaps = streamlines.map((segment) => {
       const ends = [segment.points[0] ?? [], segment.points[segment.points.length - 1] ?? []];
       return Math.min(...ends.map((point) => Math.hypot((point[0] ?? 0) - (origin[0] ?? 0), (point[1] ?? 0) - (origin[1] ?? 0))));
     });
-    expect(Math.max(...gaps)).toBeLessThan(1e-6);
+    expect(Math.max(...gaps)).toBeLessThan(0.15);
+    // The old synthetic normal-form tail could add hundreds of extra turns.
+    for (const segment of streamlines) {
+      let turns = 0;
+      let previous: number | null = null;
+      for (const point of segment.points) {
+        const angle = Math.atan2((point[1] ?? 0) - (origin[1] ?? 0), (point[0] ?? 0) - (origin[0] ?? 0));
+        if (previous != null) {
+          let delta = angle - previous;
+          if (delta > Math.PI) delta -= 2 * Math.PI;
+          if (delta < -Math.PI) delta += 2 * Math.PI;
+          turns += Math.abs(delta);
+        }
+        previous = angle;
+      }
+      expect(turns / (2 * Math.PI)).toBeLessThan(20);
+    }
   }, 60_000);
+
+  it('does not fabricate a finite-time arrival at a focus', () => {
+    const study = light('weak-focus');
+    const eq = study.equilibria[0]!;
+    const points = [[0.1, 0], [0.05, 0.05]];
+    for (const direction of [1, -1] as const) {
+      expect(completeArrival(points, 'end', study.compiled, [eq], direction)).toEqual({ points });
+    }
+  });
 });

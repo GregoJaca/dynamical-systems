@@ -131,15 +131,14 @@ export function computeLinearStreamlines(
   const field = linearField(eq);
   const params = compiled.parameterValues;
   const segments: StreamlineSegment[] = [];
-  const span = Math.max(viewport.xMax - viewport.xMin, viewport.yMax - viewport.yMin, 1);
   const linearCompiled: CompiledSystem = { ...compiled, f: field };
   seedsAround(eq).forEach((seed, index) => {
     const forward = integrateSafe(field, params, seed, 3.5, viewport, []);
     const backward = integrateSafe(field, params, seed, -3.5, viewport, []);
     let points = joinBranches(backward?.y ?? [], forward?.y ?? []);
     if (points.length < 2) return;
-    points = completeArrival(points, 'end', linearCompiled, [eq], span / 160, 1).points;
-    points = completeArrival(points, 'start', linearCompiled, [eq], span / 160, -1).points;
+    points = completeArrival(points, 'end', linearCompiled, [eq], 1).points;
+    points = completeArrival(points, 'start', linearCompiled, [eq], -1).points;
     segments.push({
       id: `lin-${eq.id}-${index}`,
       points,
