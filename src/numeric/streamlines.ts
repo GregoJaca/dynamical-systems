@@ -26,7 +26,7 @@ export function generateStreamlines(
   for (const eq of equilibria) {
     const kind = eq.classification2D ?? '';
     const around = kind.includes('node') || kind.includes('focus') || kind.includes('center');
-    const count = around ? 10 : 6;
+    const count = 6;
     const scale = Math.min(dSep * (around ? 1.15 : 1.6), width * 0.07);
     for (let k = 0; k < count; k += 1) {
       const angle = (2 * Math.PI * k) / count + (around ? 0 : 0.4);
@@ -62,8 +62,10 @@ export function generateStreamlines(
       continue;
     }
     if (!inside(seed.x, seed.y, viewport)) continue;
-    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, true);
-    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, true);
+    const origin = equilibria.find((item) => seed.reason.endsWith(coordText(item.coords)));
+    const attracting = origin != null && (origin.radialCubic != null ? origin.radialCubic < -1e-4 : origin.eigenvalues.some((lambda) => lambda.re < -1e-6));
+    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, attracting ? 14 : 30);
+    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, attracting ? 14 : 30);
     const points = [...backward.points.slice().reverse(), [seed.x, seed.y], ...forward.points];
     if (points.length < 4) continue;
     const segment = fromPoints(
@@ -92,8 +94,8 @@ export function generateStreamlines(
     guard += 1;
     const seed = later.shift()!;
     if (!inside(seed.x, seed.y, viewport) || grid.blocked(seed.x, seed.y)) continue;
-    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, false);
-    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, false);
+    const forward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, 1, 18);
+    const backward = shoot(compiled, [seed.x, seed.y], viewport, equilibria, -1, 18);
     const points = [...backward.points.slice().reverse(), [seed.x, seed.y], ...forward.points];
     if (points.length < 4) continue;
     const segment = fromPoints(points, compiled, equilibria, 'background_streamline', seed.reason, forward.limitId, backward.limitId);
@@ -147,8 +149,8 @@ export function generateCharacteristicOrbits(
 
   const curves: StreamlineSegment[] = [];
   for (const seed of seeds.slice(0, 16)) {
-    const forward = shoot(compiled, seed, viewport, equilibria, 1, true);
-    const backward = shoot(compiled, seed, viewport, equilibria, -1, true);
+    const forward = shoot(compiled, seed, viewport, equilibria, 1, 30);
+    const backward = shoot(compiled, seed, viewport, equilibria, -1, 30);
     const points = [...backward.points.slice().reverse(), seed, ...forward.points];
     if (points.length < 4) continue;
     curves.push(
@@ -164,9 +166,9 @@ function shoot(
   viewport: ViewportBounds,
   equilibria: EquilibriumAnalysis[],
   direction: 1 | -1,
-  careful: boolean,
+  budget: number,
 ): { points: number[][]; limitId: string } {
-  return flowOrbit(compiled, y0, viewport, equilibria, direction, careful ? 30 : 18);
+  return flowOrbit(compiled, y0, viewport, equilibria, direction, budget);
 }
 
 function fromPoints(

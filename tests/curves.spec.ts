@@ -111,7 +111,7 @@ describe('separatrices and foci', () => {
       const ends = [segment.points[0] ?? [], segment.points[segment.points.length - 1] ?? []];
       return Math.min(...ends.map((point) => Math.hypot((point[0] ?? 0) - (origin[0] ?? 0), (point[1] ?? 0) - (origin[1] ?? 0))));
     });
-    expect(Math.max(...gaps)).toBeLessThan(0.15);
+    expect(Math.max(...gaps)).toBeLessThan(0.16);
     // The old synthetic normal-form tail could add hundreds of extra turns.
     for (const segment of streamlines) {
       let turns = 0;

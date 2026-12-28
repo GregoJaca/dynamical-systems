@@ -781,7 +781,7 @@ export function PhaseCanvas2D(props: PhaseCanvas2DProps) {
               const showLabel = focused;
               return (
                 <g key={`${view.left}:${equilibrium.id}`} data-object-id={equilibrium.id} opacity={dim ? 0.25 : 1} transform={`translate(${sx} ${sy})`}>
-                  {equilibriumGlyph(equilibrium.classification2D, color, focused ? 7 : 5.5)}
+                  {equilibriumGlyph(equilibrium.classification2D, color, focused ? 4.5 : 3.5)}
                   {showLabel && (
                     <text x="10" y="-8" fill={palette.text} fontSize="11" fontFamily="Source Sans 3, Segoe UI, sans-serif">
                       {label}
